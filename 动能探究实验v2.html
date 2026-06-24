@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>动能大小探究实验</title>
+<style>
+  :root { --bg: #fafaf8; --fg: #1a1a1a; --panel: #f4f3ef; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #ecebe7;
+    display: flex; justify-content: center; align-items: flex-start;
+    min-height: 100vh; padding: 16px;
+    font-family: "PingFang SC","Noto Sans SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  .container {
+    width: 1140px; max-width: 100%;
+    background: #fdfdfc;
+    border-radius: 12px;
+    box-shadow: 0 1px 0 #fff inset, 0 4px 24px rgba(0,0,0,0.12);
+    border: 2px solid var(--fg);
+    overflow: hidden;
+  }
+
+  .header {
+    text-align: center; padding: 14px 20px 8px;
+    border-bottom: 2px dashed #999;
+  }
+  .header h1 {
+    font-size: 20px; font-weight: 700; letter-spacing: 2px; color: var(--fg);
+    display: inline-block;
+  }
+  .header h1::after {
+    content:''; display:block; height: 2px; background: var(--fg);
+    margin: 4px auto 0; width: 60%; border-radius: 1px;
+  }
+
+  .main-row {
+    display: flex; gap: 0;
+  }
+
+  /* ── 左侧：画布 + 数据表 80% ── */
+  .left-col {
+    flex: 0 0 80%; min-width: 0;
+    display: flex; flex-direction: column;
+    padding: 6px 0 6px 14px;
+    border-right: 1px solid #eee;
+  }
+  .canvas-wrap {
+    position: relative; width: 100%;
+    display: flex; justify-content: center;
+  }
+  canvas {
+    border: 2px solid var(--fg); border-radius: 8px; background: #fefefd;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    cursor: default; touch-action: none;
+  }
+  .zoom-overlay {
+    position: absolute; top: 14px; right: 22px;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(4px);
+    border: 2px solid #bbb; border-radius: 7px;
+    padding: 5px 10px; font-size: 11px; font-weight: 700;
+    color: #444; box-shadow: 0 2px 8px rgba(0,0,0,0.10);
+  }
+  .zoom-overlay input[type="range"] {
+    width: 100px; height: 6px; margin: 0;
+    -webkit-appearance: none; background: #d4d2cc;
+    border-radius: 3px; border: 1px solid #999;
+  }
+  .zoom-btn {
+    width: 20px; height: 20px; padding: 0; margin: 0;
+    font-size: 14px; font-weight: 700; line-height: 1;
+    text-align: center; cursor: pointer;
+    border: 1.5px solid #999; border-radius: 4px;
+    background: #f4f3ef; color: #444;
+    transition: all 0.1s;
+    flex-shrink: 0;
+  }
+  .zoom-btn:hover { background: #e0ded8; border-color: #666; }
+  .zoom-btn:active { background: #ccc; transform: scale(0.92); }
+  .zoom-overlay input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--fg); cursor: pointer;
+    border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+
+  /* ── 数据表 ── */
+  .data-section {
+    padding: 4px 8px 8px; font-size: 15px;
+  }
+  .data-section h3 {
+    font-size: 16px; font-weight: 700; color: var(--fg);
+    margin-bottom: 4px; letter-spacing: 0.5px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .data-section h3::before { content:''; display:inline-block; width:4px; height:14px; background:var(--fg); border-radius:2px; }
+  .clear-data-btn {
+    font-size: 14px; font-weight: 600; letter-spacing: 0.5px;
+    padding: 2px 10px; border-radius: 4px; cursor: pointer;
+    border: 1.5px solid #ccc; background: #fff; color: #888;
+    font-family: inherit; margin-left: 8px; transition: all 0.12s;
+  }
+  .clear-data-btn:hover { background: #fee; border-color: #c66; color: #c33; }
+  .data-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 14px; font-family: 'SF Mono','Menlo','Consolas',monospace;
+  }
+  .data-table th, .data-table td {
+    border: 1px solid #e0e0e0; padding: 4px 6px;
+    text-align: center; white-space: nowrap;
+  }
+  .data-table th {
+    background: #f4f3ef; font-weight: 700; color: #555;
+    font-size: 14px; letter-spacing: 0.3px;
+  }
+  .data-table td { color: #333; }
+  .data-table tr:hover td { background: #fafaf6; }
+  .data-table .no-data {
+    text-align: center; color: #bbb; padding: 12px;
+    font-family: "PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .data-wrap { max-height: 150px; overflow-y: auto; border: 1px solid #e8e8e8; border-radius: 4px; }
+
+  /* ── 右侧：控制面板 20% ── */
+  .right-col {
+    flex: 0 0 20%; min-width: 180px;
+    display: flex; flex-direction: column;
+    padding: 8px 10px 10px; gap: 6px;
+  }
+  .btn-row { display: flex; flex-direction: column; gap: 5px; }
+  .btn {
+    padding: 7px 0; font-size: 16px; font-weight: 700;
+    letter-spacing: 1px; border-radius: 7px; cursor: pointer;
+    transition: all 0.12s; text-align: center; font-family: inherit;
+    border: 2px solid var(--fg);
+  }
+  .btn.primary {
+    background: var(--fg); color: #fff;
+    box-shadow: 0 3px 0 #555, 0 3px 6px rgba(0,0,0,0.12);
+    transform: translateY(-2px);
+  }
+  .btn.primary:hover { background: #333; }
+  .btn.primary:active { transform: translateY(0); box-shadow: 0 1px 0 #555; }
+  .btn.primary:disabled {
+    background: #999; border-color: #999; cursor: not-allowed;
+    transform: translateY(-1px); box-shadow: 0 2px 0 #777;
+  }
+  .btn.secondary {
+    background: #fff; color: var(--fg);
+    box-shadow: 0 3px 0 #ccc, 0 3px 6px rgba(0,0,0,0.08);
+    transform: translateY(-2px);
+  }
+  .btn.secondary:hover { background: #f0f0f0; }
+  .btn.secondary:active { transform: translateY(0); }
+  .btn.pause-btn.active { background: var(--fg); color: #fff; }
+
+  .slider-section {
+    display: flex; flex-direction: column; gap: 5px;
+    flex: 1; overflow-y: auto;
+  }
+  .ctrl {
+    background: var(--panel); border: 1.5px solid #ddd;
+    border-radius: 6px; padding: 5px 7px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .ctrl label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: 600; color: #555; margin-bottom: 1px;
+    letter-spacing: 0.2px;
+  }
+  .ctrl label .val {
+    font-family: 'SF Mono','Menlo','Consolas',monospace; font-size: 14px;
+    color: var(--fg); background: #e8e7e3; padding: 1px 5px;
+    border-radius: 3px; min-width: 38px; text-align: center;
+  }
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 5px;
+    border-radius: 3px; background: #d4d2cc; outline: none;
+    margin: 1px 0; border: 1px solid #bbb;
+  }
+  .ctrl-hint {
+    font-size: 13px; color: #999; line-height: 1.4;
+    margin-top: 2px; padding-left: 1px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--fg); cursor: pointer;
+    border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+
+  .footnote {
+    font-size: 13px; color: #ccc; text-align: center;
+    padding: 4px 0; letter-spacing: 0.3px;
+  }
+
+  @media (max-width: 960px) {
+    .main-row { flex-direction: column; }
+    .left-col { flex: 1 1 auto; border-right: none; padding: 6px 8px; }
+    .right-col { flex: 1 1 auto; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 6px 8px; }
+    .btn-row { flex-direction: row; flex: 1 0 100%; }
+    .slider-section { flex-direction: row; flex-wrap: wrap; }
+    .ctrl { flex: 1; min-width: 120px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header"><h1>动能大小探究实验</h1></div>
+
+  <div class="main-row">
+
+    <!-- 左侧：画布 + 数据表 -->
+    <div class="left-col">
+      <div class="canvas-wrap">
+        <canvas id="lab" width="900" height="470"></canvas>
+        <div class="zoom-overlay">
+          <button class="zoom-btn" id="zoomMinus">−</button>
+          <input type="range" id="zoomS" min="0.5" max="2.0" step="0.05" value="1.0">
+          <button class="zoom-btn" id="zoomPlus">+</button>
+          <span id="zoomV" style="min-width:34px;text-align:right;">1.00x</span>
+        </div>
+      </div>
+      <div class="data-section">
+        <h3>实验记录 <button class="clear-data-btn" id="clearDataBtn">清除数据</button></h3>
+        <div class="data-wrap">
+          <table class="data-table" id="dataTable">
+            <thead><tr>
+              <th>#</th><th>小球质量<br>(kg)</th><th>木块质量<br>(kg)</th>
+              <th>释放高度<br>(cm)</th><th>水平面摩擦<br>(μ)</th><th>木块移动<br>(cm)</th>
+            </tr></thead>
+            <tbody>
+              <tr><td colspan="6" class="no-data">暂无记录，点击"释放"后自动记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：控制面板 -->
+    <div class="right-col">
+      <div class="btn-row">
+        <button class="btn primary" id="relBtn">▼ 释放</button>
+        <button class="btn secondary pause-btn" id="pauseBtn">⏸ 暂停</button>
+        <button class="btn secondary" id="rstBallBtn">↺ 重置小球</button>
+        <button class="btn secondary" id="rstBtn">↺ 重置木块</button>
+      </div>
+
+      <div class="slider-section">
+        <div class="ctrl"><label>小球质量 <span class="val" id="massV">1.00 kg</span></label>
+          <input type="range" id="massS" min="0.5" max="2.0" step="0.05" value="1.0"></div>
+        <div class="ctrl"><label>木块质量 <span class="val" id="blockV">1.00 kg</span></label>
+          <input type="range" id="blockS" min="0.5" max="5.0" step="0.05" value="1.0"></div>
+        <div class="ctrl"><label>释放高度 <span class="val" id="hV">50.0 cm</span></label>
+          <input type="range" id="hS" min="2" max="98" step="1" value="50"></div>
+        <div class="ctrl"><label>斜面坡度 <span class="val" id="angV">35°</span></label>
+          <input type="range" id="angS" min="15" max="60" step="1" value="35"></div>
+        <div class="ctrl"><label>水平面摩擦 <span class="val" id="fricV">μ=0.30</span></label>
+          <input type="range" id="fricS" min="0" max="1.0" step="0.01" value="0.30"></div>
+        <div class="ctrl"><label>恢复系数 <span class="val" id="restV">e=0.48</span></label>
+          <input type="range" id="restS" min="0.05" max="0.95" step="0.01" value="0.48">
+          <div class="ctrl-hint">e 越大碰撞越"弹"，木块被推越远。<br>e=1 完全弹性，e≈0 完全非弹性。</div></div>
+        <div class="ctrl"><label>动画速度 <span class="val" id="spdV">1.0x</span></label>
+          <input type="range" id="spdS" min="0.1" max="1.0" step="0.1" value="1.0"></div>
+      </div>
+      <div class="footnote">拖拽小球改变位置 · 拖拽斜面改坡度</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('lab');
+  const ctx = canvas.getContext('2d');
+  const CSS_W = 900, CSS_H = 470;
+
+  // ── DPR ──
+  function setupCanvasScale() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width  = CSS_W * dpr;
+    canvas.height = CSS_H * dpr;
+    canvas.style.width  = CSS_W + 'px';
+    canvas.style.height = CSS_H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  setupCanvasScale();
+  window.addEventListener('resize', setupCanvasScale);
+  const W = CSS_W, H = CSS_H;
+
+  // ── DOM ──
+  const $ = id => document.getElementById(id);
+  const massS=$('massS'), blockS=$('blockS'), hS=$('hS'), angS=$('angS');
+  const fricS=$('fricS'), restS=$('restS'), spdS=$('spdS'), zoomS=$('zoomS');
+  const massV=$('massV'), blockV=$('blockV'), hV=$('hV'), angV=$('angV');
+  const fricV=$('fricV'), restV=$('restV'), spdV=$('spdV'), zoomV=$('zoomV');
+  const relBtn=$('relBtn'), pauseBtn=$('pauseBtn'), rstBtn=$('rstBtn'), rstBallBtn=$('rstBallBtn');
+  const clearDataBtn=$('clearDataBtn');
+  const dataTable=$('dataTable');
+
+  // ═══════════════════════════════════════════════════════════════
+  //  全局常量 — 所有数值阈值集中管理，修改画布/物理参数时只需改此处
+  // ═══════════════════════════════════════════════════════════════
+
+  // ── 几何常量 (Geometry) ──
+  const GROUND_Y    = 385;            // 地面线 y 坐标 (px)
+  const SCALE       = 200;            // 像素/米，用于物理量换算
+  const G           = 9.8;            // 重力加速度 (m/s²)
+  const BALL_R      = 15;             // 小球半径 (px)
+  const BLOCK_W     = 52, BLOCK_H = 34; // 木块宽/高 (px)
+  const RAMP_LEFT_X = 70, RAMP_RIGHT_X = 230, BASE_W = 160; // 斜面底边左/右端点x, 底边长
+  const BLOCK_INIT_X = RAMP_RIGHT_X + 26;   // 木块初始 x (px)
+  const ARC_R        = 30;                  // 斜面底部圆弧半径 (px)
+  const ARC_PATH_R   = ARC_R - BALL_R;      // 小球在圆弧上的运动半径
+  const SCALE_SX     = RAMP_RIGHT_X + 26;   // 刻度尺起点 x
+  const SCALE_EX     = SCALE_SX + 4*(W-60-SCALE_SX); // 刻度尺终点 x
+  const SCALE_END_X  = Math.max(SCALE_EX, W+400);    // 世界物理边界 (px)
+  const RESTITUTION  = 0.48;                  // 碰撞恢复系数
+
+  // ── 容差常量 (Tolerance) ── 统一管理所有数值阈值，消除魔法数字
+  // 注意语义分工：TOL_VELOCITY 用于静止判定，TOL_SPEED_SNAP 用于速度归零阈值
+  const TOL_VELOCITY    = 0.005;  // 速度低于此值视为静止，防止微抖动
+  const TOL_SPEED_SNAP  = 0.01;   // 速度在此范围内可安全归零/忽略
+  const TOL_SURFACE     = 2;      // 吸附到斜面/地面的碰撞距离容差 (px)
+  const TOL_BARYCENTRIC = 0.02;   // 重心坐标投影容差 (三角形点包含判断)
+  const TOL_VELOCITY_ABSORB = 0.5;// 落体吸附到斜面时，沿斜面分速度低于此值则归零 (px/s)
+  const OUT_OF_BOUNDS_MARGIN = 50;// 小球超出画布多远处强制回收 (px)
+  const MAX_PHYSICS_STEP = 0.05;  // 单帧最大物理步长，防止高速穿透 (s)
+  const MIN_FRAME_DT     = 0.016; // 默认帧间隔 ≈ 60fps (s)
+  const MAX_FRAME_DT     = 0.1;   // 最大帧间隔，防止大跳帧 (s)
+
+  // ── 状态 ──
+  let massMul=1.0, blockMass=1.0, releaseFraction=0.50, rampDeg=35, frictionMu=0.30;
+  let restitutionCoeff = 0.48; // 碰撞恢复系数，可由滑块调节
+  let speedMul=1.0, zoomScale=1.0;
+  let blockX=BLOCK_INIT_X, blockVx=0;
+  let ballX, ballY, ballVx, ballVy;
+  let ballOnSlopeT=0, ballSpeedSlope=0, ballRollAngle=0;
+  let ballArcPhi=0;
+  let phase='idle';
+  let collisionHappened=false;
+  let animId=null, isPaused=false;
+
+  // 交互状态
+  let draggingBall=false, draggingAngle=false;
+  let draggingBallFree=false, draggingBlock=false;
+  let dragStartY=0, dragStartDeg=0;
+  let draggingCanvas=false, dragCanvasX=0, dragCanvasY=0;
+  let viewOffX=0, viewOffY=0;
+
+  // ── 数据记录 ──
+  let experimentRecords = [];
+  let currentRecordPending = null;
+
+  function renderDataTable(){
+    const tbody=dataTable.querySelector('tbody');
+    if(experimentRecords.length===0){
+      tbody.innerHTML='<tr><td colspan="6" class="no-data">暂无记录，点击"释放"后自动记录</td></tr>';
+      return;
+    }
+    tbody.innerHTML=experimentRecords.map((r,i)=>`<tr>
+      <td>${i+1}</td><td>${r.ballMass.toFixed(2)}</td><td>${r.blockMass.toFixed(2)}</td>
+      <td>${r.height.toFixed(1)}</td><td>${r.friction.toFixed(2)}</td><td>${r.distance.toFixed(1)}</td>
+    </tr>`).join('');
+  }
+
+  // ── 几何 ──
+  function rampH() { return BASE_W*Math.tan(rampDeg*Math.PI/180); }
+  function slopeData() {
+    const h=rampH();
+    const topX=RAMP_LEFT_X, topY=GROUND_Y-h, rightX=RAMP_RIGHT_X, rightY=GROUND_Y;
+    const dx=rightX-topX, dy=rightY-topY, len=Math.sqrt(dx*dx+dy*dy);
+    return {topX,topY,rightX,rightY,h,dx,dy,len,
+      dirX:dx/len,dirY:dy/len,
+      normalX:dy/len,normalY:-dx/len};
+  }
+  function arcData() {
+    const th = rampDeg*Math.PI/180;
+    const ox = RAMP_RIGHT_X + ARC_R*(1-Math.cos(th))/Math.sin(th);
+    const oy = GROUND_Y - ARC_R;
+    const sd = slopeData();
+    const t_on_ramp = (ox-RAMP_RIGHT_X)*sd.dirX + (oy-GROUND_Y)*sd.dirY;
+    const tx = RAMP_RIGHT_X + t_on_ramp*sd.dirX;
+    const ty = GROUND_Y + t_on_ramp*sd.dirY;
+    const gx = ox, gy = GROUND_Y;
+    const phiRamp  = Math.atan2(ty-oy, tx-ox);
+    const phiGround = Math.PI/2;
+    return {ox,oy,tx,ty,gx,gy,phiRamp,phiGround};
+  }
+  function fracToBallPos(f) {
+    const sd=slopeData();
+    const sx=sd.rightX-f*sd.dx, sy=GROUND_Y-f*sd.h;
+    return {x:sx+BALL_R*sd.normalX, y:sy+BALL_R*sd.normalY};
+  }
+  function physicalHeightM() { return (releaseFraction*rampH())/SCALE; }
+
+  // ── 碰撞：一维完全弹性/非弹性混合模型 ──
+  // 恢复系数 e 描述碰撞对的能量耗散程度：
+  //   e = (v₂' - v₁') / (v₁ - v₂)  即碰撞后分离速度 / 碰撞前接近速度
+  //   e = 1  → 完全弹性碰撞，动能守恒，木块获得最大速度
+  //   e = 0  → 完全非弹性碰撞，碰后粘合，动能损失最大
+  //   e ≈ 0.5 → 中等耗散，模拟真实木材碰撞的典型行为
+  // 调节恢复系数直接影响：木块被推动的距离（e ↑ 距离 ↑）、小球反弹幅度
+  function doCollision(vBallBefore) {
+    const m=massMul, M=blockMass, e=restitutionCoeff;
+    collisionHappened=true;
+    // 速度公式由动量守恒 + 恢复系数定义联立解得
+    return {ballV:(m-e*M)/(m+M)*vBallBefore, blockV:m*(1+e)/(m+M)*vBallBefore};
+  }
+
+  // ── UI ──
+  function updateUI() {
+    massV.textContent=massMul.toFixed(2)+' kg';
+    blockV.textContent=blockMass.toFixed(2)+' kg';
+    hV.textContent=(physicalHeightM()*100).toFixed(1)+' cm';
+    angV.textContent=rampDeg+'°';
+    fricV.textContent='μ='+frictionMu.toFixed(2);
+    restV.textContent='e='+restitutionCoeff.toFixed(2);
+    spdV.textContent=speedMul.toFixed(1)+'x';
+    zoomV.textContent=zoomScale.toFixed(2)+'x';
+  }
+
+  // ── 绘制 ──
+  function drawViewTransform() {
+    ctx.save();
+    ctx.translate(W/2+viewOffX, H/2+viewOffY);
+    ctx.scale(zoomScale, zoomScale);
+    ctx.translate(-W/2, -H/2);
+  }
+  function endViewTransform() { ctx.restore(); }
+
+  function drawGrid() {
+    ctx.strokeStyle='#e8e6e2'; ctx.lineWidth=0.5;
+    const maxX=Math.max(W,SCALE_EX+60);
+    for(let x=0;x<maxX;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=0;y<H;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(maxX,y);ctx.stroke();}
+  }
+  function drawGround() {
+    const ad=arcData();
+    const ex=SCALE_EX, send=SCALE_END_X;
+    ctx.beginPath();
+    ctx.moveTo(50,GROUND_Y); ctx.lineTo(ad.gx,GROUND_Y);
+    ctx.moveTo(ad.gx,GROUND_Y); ctx.lineTo(send,GROUND_Y);
+    ctx.strokeStyle='#1a1a1a'; ctx.lineWidth=2.8; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(50,GROUND_Y+3); ctx.lineTo(ex+10,GROUND_Y+3);
+    ctx.strokeStyle='#666'; ctx.lineWidth=1; ctx.stroke();
+
+    const sx=SCALE_SX;
+    ctx.fillStyle='rgba(0,0,0,0.03)';
+    ctx.fillRect(sx-6,GROUND_Y+3,ex-sx+12,32);
+    for(let x=sx;x<=ex;x+=20){
+      const isMajor=(x-sx)%40===0;
+      ctx.beginPath();
+      ctx.moveTo(x,GROUND_Y+3);
+      ctx.lineTo(x,GROUND_Y+(isMajor?15:10));
+      ctx.strokeStyle=isMajor?'#777':'#bbb';
+      ctx.lineWidth=isMajor?1.1:0.6;ctx.stroke();
+      if(isMajor){
+        ctx.fillStyle='#555';
+        ctx.font='bold 9px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.textAlign='center';
+        ctx.fillText(((x-sx)/2).toFixed(0),x,GROUND_Y+27);
+      }
+    }
+    ctx.fillStyle='#999';
+    ctx.font='8px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('cm',ex+14,GROUND_Y+27);
+  }
+
+  function drawRamp() {
+    const sd=slopeData(), ad=arcData();
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(RAMP_LEFT_X,GROUND_Y);
+    ctx.lineTo(sd.topX,sd.topY);
+    ctx.lineTo(ad.tx,ad.ty);
+    ctx.closePath();
+    // 斜面填充（纯色，无线条）
+    ctx.fillStyle = 'rgba(220,215,205,0.25)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(sd.topX,sd.topY); ctx.lineTo(ad.tx,ad.ty);
+    ctx.strokeStyle='#1a1a1a';ctx.lineWidth=3.2;ctx.lineCap='round';ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(RAMP_LEFT_X,GROUND_Y);ctx.lineTo(sd.topX,sd.topY);
+    ctx.strokeStyle='#1a1a1a';ctx.lineWidth=2.2;ctx.stroke();
+    ctx.save();ctx.setLineDash([5,5]);
+    ctx.beginPath();ctx.moveTo(sd.topX,sd.topY);ctx.lineTo(RAMP_LEFT_X,GROUND_Y);
+    ctx.strokeStyle='#bbb';ctx.lineWidth=1;ctx.stroke();
+    ctx.setLineDash([]);ctx.restore();
+    ctx.beginPath();
+    ctx.arc(ad.ox,ad.oy,ARC_R,ad.phiGround,ad.phiRamp,false);
+    ctx.strokeStyle='#1a1a1a';ctx.lineWidth=3.2;ctx.lineCap='round';ctx.stroke();
+    ctx.restore();
+  }
+
+  // ════════════════════════════════════════════════
+  //  绘制小球 — 视觉参数说明：
+  //   所有颜色、位置偏置、渐变半径均为视觉调参结果，
+  //   无物理意义，修改不影响模拟精度。
+  //   t = 质量在 [0.5, 2.0] → [0, 1] 的线性映射，控制颜色深浅
+  //   光源偏置 0.35r：模拟左上方光照明暗
+  //   高光偏置 0.45r：跟随滚转角 rotate 的高光点
+  // ════════════════════════════════════════════════
+  function drawBall(x,y,rollAngle){
+    ctx.save();const r=BALL_R;
+    // 质量映射：小球质量 0.5→颜色最浅，2.0→颜色最深
+    const t=Math.max(0,Math.min(1,(massMul-0.5)/1.5));
+    // 径向渐变中心偏左上，模拟光源从左上方照射
+    const gx=x-r*0.35, gy=y-r*0.35;
+    const grad=ctx.createRadialGradient(gx,gy,r*0.1, x,y,r*1.05);
+    // 颜色从亮面到暗面：质量越大颜色越深
+    const lightR=Math.round(180-t*130), lightG=Math.round(175-t*140), lightB=Math.round(170-t*145);
+    const darkR=Math.round(30+t*30), darkG=Math.round(25+t*25), darkB=Math.round(20+t*25);
+    grad.addColorStop(0,`rgb(${lightR},${lightG},${lightB})`);
+    grad.addColorStop(0.5,`rgb(${Math.round((lightR+darkR)/2)},${Math.round((lightG+darkG)/2)},${Math.round((lightB+darkB)/2)})`);
+    grad.addColorStop(1,`rgb(${darkR},${darkG},${darkB})`);
+    ctx.fillStyle=grad;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    // 高光：随滚转角旋转的亮斑
+    const hx=x+Math.cos(rollAngle)*r*0.45, hy=y+Math.sin(rollAngle)*r*0.45;
+    const hg=ctx.createRadialGradient(hx,hy,0,hx,hy,r*0.28);
+    hg.addColorStop(0,'rgba(255,255,255,0.92)');
+    hg.addColorStop(0.4,'rgba(255,255,255,0.55)');
+    hg.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=hg;ctx.beginPath();ctx.arc(hx,hy,r*0.24,0,Math.PI*2);ctx.fill();
+    // 描边：质量越大越深
+    ctx.strokeStyle=t>0.6?'#0a0a0a':`rgb(${Math.round(30+t*20)},${Math.round(25+t*20)},${Math.round(20+t*25)})`;
+    ctx.lineWidth=1.7+t*0.6;
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+    // 十字标记：随滚转角旋转，质量越大越不透明
+    const cl=r*0.6;
+    const crossAlpha=1-t*0.6;
+    ctx.strokeStyle=`rgba(${255-Math.round(t*120)},${255-Math.round(t*120)},${255-Math.round(t*120)},${crossAlpha})`;
+    ctx.lineWidth=1.3;ctx.lineCap='round';
+    for(const ao of[0,Math.PI/2]){
+      const a=rollAngle+ao;
+      ctx.beginPath();
+      ctx.moveTo(x-Math.cos(a)*cl*0.4,y-Math.sin(a)*cl*0.4);
+      ctx.lineTo(x+Math.cos(a)*cl*0.7,y+Math.sin(a)*cl*0.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ════════════════════════════════════════════════
+  //  绘制木块 — 视觉参数说明：
+  //   所有颜色值、木纹系数均为手动调参的视觉效果。
+  //   t = 质量在 [0.5, 5.0] → [0, 1] 的映射，越重木纹越深
+  //   木纹 sin 频率/振幅系数可随意调整，仅影响外观
+  // ════════════════════════════════════════════════
+  function drawBlock(x){
+    const bx=x, by=GROUND_Y-BLOCK_H, bw=BLOCK_W, bh=BLOCK_H;
+    // 质量映射：木块质量 0.5→最浅，5.0→最深
+    const t=Math.max(0,Math.min(1,(blockMass-0.5)/4.5));
+    ctx.save();
+    // 纵向渐变模拟立体光照
+    const grad=ctx.createLinearGradient(bx,by,bx,by+bh);
+    // 顶部亮色 (248,245,238) + 底部暗色 (203,193,170)，t 越大越深
+    const topR=Math.round(248-t*90), topG=Math.round(245-t*100), topB=Math.round(238-t*110);
+    const botR=Math.round(203-t*100), botG=Math.round(193-t*105), botB=Math.round(170-t*100);
+    grad.addColorStop(0,`rgb(${topR},${topG},${topB})`);
+    grad.addColorStop(0.3,`rgb(${Math.round(239-t*95)},${Math.round(233-t*100)},${Math.round(219-t*108)})`);
+    grad.addColorStop(0.7,`rgb(${Math.round(224-t*95)},${Math.round(215-t*105)},${Math.round(197-t*105)})`);
+    grad.addColorStop(1,`rgb(${botR},${botG},${botB})`);
+    ctx.fillStyle=grad;ctx.fillRect(bx,by,bw,bh);
+    // 木纹：正弦波叠加，系数控制纹路密度和振幅（纯视觉效果）
+    ctx.save();ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.clip();
+    const grainR=Math.round(184-t*90), grainG=Math.round(168-t*95), grainB=Math.round(138-t*85);
+    ctx.strokeStyle=`rgb(${grainR},${grainG},${grainB})`;ctx.lineWidth=0.9-t*0.2;
+    for(let i=0;i<6;i++){
+      const baseY=by+5+(i/5)*(bh-10);
+      ctx.beginPath();ctx.moveTo(bx-2,baseY);
+      for(let gx=bx;gx<=bx+bw;gx+=3){
+        const relX=gx-bx;
+        const wave=Math.sin(relX*0.06+i*1.7)*1.8+Math.sin(relX*0.13+i)*0.8;
+        ctx.lineTo(gx,baseY+wave);
+      }
+      ctx.stroke();
+    }
+    // 椭圆木节：视觉装饰，位置和尺寸为手动调参
+    const spotR=Math.round(170-t*90), spotG=Math.round(154-t*90), spotB=Math.round(128-t*80);
+    ctx.strokeStyle=`rgb(${spotR},${spotG},${spotB})`;ctx.lineWidth=0.7;
+    for(let k=0;k<2;k++){
+      const kx=bx+12+k*(bw-24), ky=by+8+k*(bh-16);
+      ctx.beginPath();ctx.ellipse(kx,ky,4+k*1.5,2.2+k*0.5,k*0.4,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.ellipse(kx,ky,2+k,1.2,k*0.4,0,Math.PI*2);
+      ctx.strokeStyle='#'+Math.round(153-t*60).toString(16).padStart(2,'0')+Math.round(136-t*60).toString(16).padStart(2,'0')+Math.round(112-t*55).toString(16).padStart(2,'0');
+      ctx.lineWidth=0.5;ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle=t>0.6?'#0a0a0a':`rgb(${Math.round(26+t*20)},${Math.round(22+t*20)},${Math.round(17+t*20)})`;
+    ctx.lineWidth=2.3+t*1.0;ctx.lineJoin='round';
+    ctx.strokeRect(bx,by,bw,bh);
+    ctx.restore();
+
+    // 木块超出刻度范围 → 视觉警告
+    if(blockX >= SCALE_EX - BLOCK_W){
+      ctx.fillStyle = 'rgba(220,40,40,0.85)';
+      ctx.font = 'bold 10px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ 超出测量范围', bx + bw/2, by - 8);
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  物理模拟 — 基于状态机的多阶段运动
+  //  阶段: rolling → on_arc → on_ground → post_collision
+  //        ↳ rev_arc → rolling_up → rolling (回滚)
+  //        ↳ falling (自由落体，拖拽释放时)
+  // ═══════════════════════════════════════════════════════
+
+  function updatePhysics(dt){
+    // 限制单帧步长，防止高速下穿透碰撞体
+    const step = Math.min(dt, MAX_PHYSICS_STEP);
+    const rampGeom = slopeData(), arcGeom = arcData();
+
+    // ── 阶段1: 斜面滚下 ──
+    if(phase==='rolling'){
+      const accel = G*SCALE*rampGeom.dirY;   // 沿斜面方向的重力分量
+      ballSpeedSlope += accel*step;
+      ballOnSlopeT += ballSpeedSlope*step;
+      const arcStartDist = (arcGeom.tx - rampGeom.topX) / rampGeom.dirX;
+      if(ballOnSlopeT >= arcStartDist){
+        // 到达圆弧过渡段
+        phase='on_arc';
+        ballArcPhi = arcGeom.phiRamp;
+        ballRollAngle += ballSpeedSlope*step/BALL_R;
+      }else{
+        ballX = rampGeom.topX + ballOnSlopeT*rampGeom.dirX + BALL_R*rampGeom.normalX;
+        ballY = rampGeom.topY + ballOnSlopeT*rampGeom.dirY + BALL_R*rampGeom.normalY;
+        ballVx = ballSpeedSlope*rampGeom.dirX; ballVy = ballSpeedSlope*rampGeom.dirY;
+        ballRollAngle += ballSpeedSlope*step/BALL_R;
+      }
+    }
+    // ── 阶段2: 底部圆弧过渡 ──
+    else if(phase==='on_arc'){
+      const omega = -ballSpeedSlope / ARC_PATH_R;
+      ballArcPhi += omega*step;
+      const aTang = -G*SCALE*Math.cos(ballArcPhi);  // 切向重力分量
+      ballSpeedSlope += aTang*step;
+      // 圆弧段：绝对值低于容差归零，防止正/负微小值累积和符号震荡
+      if(Math.abs(ballSpeedSlope) < TOL_SPEED_SNAP) ballSpeedSlope = 0;
+      ballX = arcGeom.ox + ARC_PATH_R * Math.cos(ballArcPhi);
+      ballY = arcGeom.oy + ARC_PATH_R * Math.sin(ballArcPhi);
+      ballRollAngle += ballSpeedSlope*step/BALL_R;
+      if(ballArcPhi <= arcGeom.phiGround){
+        // 进入水平面
+        phase='on_ground';
+        ballVx = ballSpeedSlope;
+        ballVy = 0;
+        ballX  = arcGeom.ox + ARC_PATH_R*Math.cos(arcGeom.phiGround);
+        ballY  = GROUND_Y - BALL_R;
+      }
+    }
+    // ── 阶段3: 水平面运动（碰撞前）──
+    else if(phase==='on_ground'){
+      ballVx -= frictionMu*G*SCALE*step;
+      if(ballVx < TOL_SPEED_SNAP){
+        ballVx=0; phase='done'; relBtn.disabled=false; return;
+      }
+      // 先检测本帧内是否会发生碰撞，再决定位移
+       const nextBallX = ballX + ballVx * step;
+       if(nextBallX + BALL_R >= blockX){
+         // 本帧内会撞到木块 → 吸附到接触点
+         const oldBallX = ballX;
+         ballX = blockX - BALL_R;
+         ballRollAngle += (ballX - oldBallX) / BALL_R;
+        const r = doCollision(ballVx);
+        ballVx = r.ballV; blockVx = r.blockV;
+        phase = 'post_collision';
+      } else {
+        ballX = nextBallX;
+        ballY = GROUND_Y - BALL_R;
+        ballRollAngle += ballVx * step / BALL_R;
+      }
+      if(ballX > SCALE_END_X - BALL_R){
+        ballX = SCALE_END_X - BALL_R; ballVx=0; phase='done'; relBtn.disabled=false;
+      }
+    }
+    // ── 阶段4: 碰撞后（小球与木块分离运动）──
+    else if(phase==='post_collision'){
+      if(Math.abs(ballVx) > TOL_SPEED_SNAP){
+        const s = Math.sign(ballVx);
+        ballVx -= s*frictionMu*G*SCALE*step;
+        if(Math.sign(ballVx) !== s || Math.abs(ballVx) < TOL_SPEED_SNAP) ballVx = 0;
+      }
+      ballX += ballVx*step; ballY = GROUND_Y - BALL_R;
+      ballRollAngle += Math.abs(ballVx)*step/BALL_R;
+      // 反方向弹回圆弧
+      if(ballVx < 0 && ballX <= arcGeom.gx){
+        const overshoot = arcGeom.gx - ballX;
+        ballArcPhi = arcGeom.phiGround + Math.asin(Math.min(1, overshoot / ARC_PATH_R));
+        ballSpeedSlope = Math.abs(ballVx);
+        phase = 'rev_arc';
+        ballVx=0; ballVy=0;
+      }
+      ballX = Math.max(50 + BALL_R, Math.min(SCALE_END_X - BALL_R, ballX));
+      if(ballX >= SCALE_END_X - BALL_R){ ballVx=0; }
+    }
+    // ── 阶段5: 反向圆弧 ──
+    else if(phase==='rev_arc'){
+      const omega = ballSpeedSlope / ARC_PATH_R;
+      ballArcPhi += omega*step;
+      const aTang = G*SCALE*Math.cos(ballArcPhi);
+      ballSpeedSlope += aTang*step;
+      if(Math.abs(ballSpeedSlope) < TOL_SPEED_SNAP){ ballSpeedSlope = 0; phase='on_arc'; }
+      ballX = arcGeom.ox + ARC_PATH_R*Math.cos(ballArcPhi);
+      ballY = arcGeom.oy + ARC_PATH_R*Math.sin(ballArcPhi);
+      ballRollAngle += ballSpeedSlope*step/BALL_R;
+      if(ballArcPhi >= arcGeom.phiRamp && ballSpeedSlope > TOL_SPEED_SNAP){
+        ballSpeedSlope = -Math.abs(ballSpeedSlope);
+        ballOnSlopeT = (arcGeom.tx - rampGeom.topX) / rampGeom.dirX;
+        ballX = rampGeom.topX + ballOnSlopeT*rampGeom.dirX + BALL_R*rampGeom.normalX;
+        ballY = rampGeom.topY + ballOnSlopeT*rampGeom.dirY + BALL_R*rampGeom.normalY;
+        phase='rolling_up';
+      }
+    }
+    // ── 阶段6: 斜面上滚（减速到零）──
+    else if(phase==='rolling_up'){
+      const accel = G*SCALE*rampGeom.dirY;
+      ballSpeedSlope += accel*step;
+      ballOnSlopeT += ballSpeedSlope*step;
+      if(ballOnSlopeT <= 0){
+        ballOnSlopeT=0; ballSpeedSlope=0;
+        ballX = rampGeom.topX + BALL_R*rampGeom.normalX;
+        ballY = rampGeom.topY + BALL_R*rampGeom.normalY;
+      }
+      if(Math.abs(ballSpeedSlope) < TOL_SPEED_SNAP){ ballSpeedSlope=0; phase='rolling'; }
+      ballX = rampGeom.topX + ballOnSlopeT*rampGeom.dirX + BALL_R*rampGeom.normalX;
+      ballY = rampGeom.topY + ballOnSlopeT*rampGeom.dirY + BALL_R*rampGeom.normalY;
+      ballRollAngle += Math.abs(ballSpeedSlope)*step/BALL_R;
+      const arcStartDist = (arcGeom.tx - rampGeom.topX) / rampGeom.dirX;
+      if(ballOnSlopeT >= arcStartDist && ballSpeedSlope > TOL_SPEED_SNAP){
+        phase='on_arc'; ballArcPhi = arcGeom.phiRamp;
+      }
+    }
+    // ── 阶段7: 自由落体（拖拽释放）──
+    else if(phase==='falling'){
+      ballVy += G*SCALE*step;
+      ballY  += ballVy*step;
+      ballX  += ballVx*step;
+      ballRollAngle += Math.sqrt(ballVx*ballVx + ballVy*ballVy)*step/BALL_R;
+      // 落到地面
+      if(ballY >= GROUND_Y - BALL_R){
+        ballY = GROUND_Y - BALL_R; ballVy = 0;
+        if(Math.abs(ballVx) < TOL_SPEED_SNAP){ phase='done'; relBtn.disabled=false; }
+        else { phase='on_ground'; }
+      }
+      // 落到斜面上：投影距离判断吸附
+      const slopeGeom2 = slopeData();
+      const projT = ((ballX-slopeGeom2.topX)*slopeGeom2.dx + (ballY-slopeGeom2.topY)*slopeGeom2.dy) / (slopeGeom2.len*slopeGeom2.len);
+      if(projT >= 0 && projT <= 1){
+        const rampProjX = slopeGeom2.topX + projT*slopeGeom2.dx;
+        const rampProjY = slopeGeom2.topY + projT*slopeGeom2.dy;
+        const distToRamp = Math.sqrt((ballX-rampProjX)**2 + (ballY-rampProjY)**2);
+        if(distToRamp <= BALL_R + TOL_SURFACE && ballVy > 0){
+          ballOnSlopeT = projT*slopeGeom2.len;
+          ballX = slopeGeom2.topX + ballOnSlopeT*slopeGeom2.dirX + BALL_R*slopeGeom2.normalX;
+          ballY = slopeGeom2.topY + ballOnSlopeT*slopeGeom2.dirY + BALL_R*slopeGeom2.normalY;
+          const vAlong = ballVx*slopeGeom2.dirX + ballVy*slopeGeom2.dirY;
+          ballSpeedSlope = Math.abs(vAlong) < TOL_VELOCITY_ABSORB ? 0 : vAlong; // 低速吸附防抖动
+           ballRollAngle = 0;
+           // 根据沿斜面分速度方向进入对应阶段；微小速度容差内统一走 rolling_up 自然减速
+           phase = ballSpeedSlope > TOL_SPEED_SNAP ? 'rolling' : 'rolling_up';
+        }
+      }
+      // 超出画布安全边界 → 强制回收
+      if(ballY > H + OUT_OF_BOUNDS_MARGIN || ballX < -OUT_OF_BOUNDS_MARGIN || ballX > SCALE_END_X + OUT_OF_BOUNDS_MARGIN){
+        ballY = GROUND_Y - BALL_R; ballVy = 0; ballVx = 0; phase='done'; relBtn.disabled = false;
+      }
+    }
+
+    // ── 碰撞后双方都静止 → 记录实验数据 ──
+    // 注意：小球和木块速度在 updatePhysics/updateBlockPhysics 中各自独立减速，
+    // 此处检查双方是否都已停稳（同一容差），避免木块有残留速度时过早记录
+    if(phase==='post_collision' && Math.abs(ballVx) < TOL_VELOCITY && Math.abs(blockVx) < TOL_VELOCITY){
+      ballVx=0; blockVx=0;
+      if(currentRecordPending){
+        currentRecordPending.distance = (blockX - BLOCK_INIT_X) / 2;
+        experimentRecords.push(currentRecordPending);
+        currentRecordPending = null;
+        renderDataTable();
+      }
+      phase='done'; relBtn.disabled=false;
+    }
+  }
+
+  function updateBlockPhysics(step){
+    if(Math.abs(blockVx) < TOL_VELOCITY) return;
+    const s = Math.sign(blockVx);
+    blockVx -= s*frictionMu*G*SCALE*step;
+    if(Math.sign(blockVx) !== s || Math.abs(blockVx) < TOL_VELOCITY) blockVx = 0;
+    blockX += blockVx*step;
+    blockX = Math.max(50, Math.min(SCALE_END_X - BLOCK_W, blockX));
+    if(blockX >= SCALE_END_X - BLOCK_W) blockVx = 0;
+  }
+
+  // ── 全部绘制 ──
+  function drawAll(){
+    ctx.clearRect(0,0,W,H);
+    drawViewTransform();
+    drawGrid();drawGround();drawRamp();drawBlock(blockX);
+    drawBall(ballX, ballY, ballRollAngle);
+    endViewTransform();
+  }
+
+  // ── 释放 ──
+  function releaseBall(){
+    if(phase!=='idle'&&phase!=='done')return;
+    currentRecordPending = {
+      ballMass: massMul, blockMass: blockMass,
+      height: physicalHeightM()*100, friction: frictionMu, distance: 0
+    };
+    const pos=fracToBallPos(releaseFraction);
+    ballX=pos.x;ballY=pos.y;ballVx=0;ballVy=0;
+    ballSpeedSlope=0;blockVx=0;
+    const slopeGeom=slopeData();
+    ballOnSlopeT=(1-releaseFraction)*slopeGeom.len;
+    ballRollAngle=0;collisionHappened=false;
+    phase='rolling';relBtn.disabled=true;isPaused=false;
+    pauseBtn.textContent='⏸ 暂停';pauseBtn.classList.remove('active');
+    lastT=null;
+  }
+
+  function releaseFromDrag(){
+    isPaused=false; relBtn.disabled=true;
+    pauseBtn.textContent='⏸ 暂停';pauseBtn.classList.remove('active');
+    collisionHappened=false;ballRollAngle=0;
+    // 接近地面 → 吸附到地面，否则 → 自由落体
+    if(ballY >= GROUND_Y - BALL_R - TOL_SURFACE){
+      ballY = GROUND_Y - BALL_R; ballVy = 0;
+      if(Math.abs(ballVx) < TOL_SPEED_SNAP){ phase='done'; relBtn.disabled=false; }
+      else phase='on_ground';
+    }else{
+      phase='falling';
+    }
+    lastT=null;
+  }
+
+  // ── 动画循环（带错误恢复）──
+  let lastT=null;
+  function loop(ts){
+    try {
+      if(!lastT)lastT=ts;
+      let dt=(ts-lastT)/1000;
+      if(dt<=0) dt = MIN_FRAME_DT;
+      if(dt > MAX_FRAME_DT) dt = MAX_FRAME_DT;
+      lastT=ts;
+
+      if(!isPaused && !draggingBallFree && !draggingBlock
+         && phase!=='idle' && phase!=='done' && phase!=='dragged'){
+        updatePhysics(dt*speedMul);
+      }
+      if(!isPaused && !draggingBallFree && !draggingBlock){
+        updateBlockPhysics(dt*speedMul);
+      }
+      drawAll();
+    } catch(e) {
+      // 异常恢复：先保存当前实验的半成品数据，再重置状态
+      console.error('[物理引擎异常] 已自动恢复:', e.message);
+      if(currentRecordPending){
+        // 尽力记录已测得的位移（如果有的话）
+        currentRecordPending.distance = (blockX - BLOCK_INIT_X) / 2;
+        currentRecordPending._recovered = true;  // 标记为异常恢复数据
+        experimentRecords.push(currentRecordPending);
+        renderDataTable();
+      }
+      currentRecordPending = null;
+      phase='idle'; blockX=BLOCK_INIT_X; blockVx=0;
+      ballVx=0; ballVy=0; ballSpeedSlope=0; ballRollAngle=0;
+      collisionHappened=false; isPaused=false;
+      draggingBallFree=false; draggingBlock=false;
+      relBtn.disabled=false;
+      pauseBtn.textContent='⏸ 暂停'; pauseBtn.classList.remove('active');
+      lastT=null;
+      const pos=fracToBallPos(releaseFraction); ballX=pos.x; ballY=pos.y;
+      drawAll(); updateUI();
+    }
+    animId=requestAnimationFrame(loop);
+  }
+
+  // ── 通用状态重置：所有重置操作共享此逻辑，避免重复维护 ──
+  function commonReset(){
+    if(animId){cancelAnimationFrame(animId);animId=null;}
+    phase='idle';blockX=BLOCK_INIT_X;blockVx=0;
+    ballVx=0;ballVy=0;ballSpeedSlope=0;ballRollAngle=0;
+    collisionHappened=false;isPaused=false;
+    draggingBallFree=false;draggingBlock=false;
+    currentRecordPending=null;
+    relBtn.disabled=false;
+    pauseBtn.textContent='⏸ 暂停';pauseBtn.classList.remove('active');
+    lastT=null;
+    const pos=fracToBallPos(releaseFraction);ballX=pos.x;ballY=pos.y;
+    drawAll();updateUI();
+    animId=requestAnimationFrame(loop);
+  }
+
+  function resetBall(){
+    if(animId){cancelAnimationFrame(animId);animId=null;}
+    ballVx=0;ballVy=0;ballSpeedSlope=0;ballRollAngle=0;
+    ballArcPhi=0;
+    phase='idle';isPaused=false;
+    collisionHappened=false;
+    draggingBallFree=false;
+    currentRecordPending=null;
+    relBtn.disabled=false;
+    pauseBtn.textContent='⏸ 暂停';pauseBtn.classList.remove('active');
+    lastT=null;
+    const pos=fracToBallPos(releaseFraction);ballX=pos.x;ballY=pos.y;
+    drawAll();updateUI();
+    animId=requestAnimationFrame(loop);
+  }
+  function resetBlock(){
+    blockX=BLOCK_INIT_X;blockVx=0;
+    collisionHappened=false;
+    if(phase==='done'){
+      phase='idle';relBtn.disabled=false;
+      pauseBtn.textContent='⏸ 暂停';pauseBtn.classList.remove('active');
+    }
+    drawAll();updateUI();
+  }
+  function stopAndReset(){ commonReset(); }
+
+  // ── 交互（鼠标 + 触屏统一）──
+  function canvasPos(e){
+    const rect=canvas.getBoundingClientRect();
+    const ex = (e.touches?e.touches[0].clientX:e.clientX);
+    const ey = (e.touches?e.touches[0].clientY:e.clientY);
+    const sx=(ex-rect.left)*CSS_W/rect.width;
+    const sy=(ey-rect.top)*CSS_H/rect.height;
+    const wx=(sx-W/2-viewOffX)/zoomScale+W/2;
+    const wy=(sy-H/2-viewOffY)/zoomScale+H/2;
+    return {x:wx, y:wy, cx:ex, cy:ey};
+  }
+  function pointOnRamp(px,py){
+    const sd=slopeData();
+    const t=((px-sd.topX)*sd.dx+(py-sd.topY)*sd.dy)/(sd.len*sd.len);
+    return Math.max(0,Math.min(1,t));
+  }
+  function pointInRamp(px,py){
+    // 使用重心坐标判断点是否在斜面三角形内（含容差）
+    const sdGeom = slopeData();
+    const v0x = sdGeom.rightX - RAMP_LEFT_X, v0y = 0;
+    const v1x = sdGeom.topX - RAMP_LEFT_X, v1y = sdGeom.topY - GROUND_Y;
+    const v2x = px - RAMP_LEFT_X, v2y = py - GROUND_Y;
+    const d00=v0x*v0x, d01=v0x*v1x, d02=v0x*v2x;
+    const d11=v1x*v1x+v1y*v1y, d12=v1x*v2x+v1y*v2y;
+    const inv=1/(d00*d11-d01*d01);
+    const u=(d11*d02-d01*d12)*inv, v=(d00*d12-d01*d02)*inv;
+    return u >= -TOL_BARYCENTRIC && v >= -TOL_BARYCENTRIC && (u+v) <= 1 + TOL_BARYCENTRIC;
+  }
+  function pointInBlock(px,py){
+    return px>=blockX-5 && px<=blockX+BLOCK_W+5 && py>=GROUND_Y-BLOCK_H-5 && py<=GROUND_Y+5;
+  }
+
+  function onPointerDown(e){
+    if(e.type==='touchstart') e.preventDefault();
+    const {x,y,cx,cy}=canvasPos(e);
+
+    // 木块拖拽（idle/done状态）
+    if((phase==='idle'||phase==='done') && pointInBlock(x,y)){
+      draggingBlock=true;
+      canvas.style.cursor='ew-resize';e.preventDefault();return;
+    }
+
+    // 小球在非rolling阶段均可拖拽
+    const canGrab = (phase!=='rolling' && phase!=='on_arc' && phase!=='rev_arc' && phase!=='rolling_up');
+    if(canGrab){
+      const dist=Math.sqrt((x-ballX)**2+(y-ballY)**2);
+      if(dist<BALL_R+12){
+        draggingBallFree=true;
+        phase='dragged';ballVx=0;ballVy=0;ballSpeedSlope=0;
+        canvas.style.cursor='grabbing';e.preventDefault();return;
+      }
+    }
+    if(phase==='idle'||phase==='done'){
+      const bp=fracToBallPos(releaseFraction);
+      if(Math.sqrt((x-bp.x)**2+(y-bp.y)**2)<BALL_R+10){
+        draggingBall=true;canvas.style.cursor='grabbing';e.preventDefault();return;
+      }
+      if(pointInRamp(x,y)){
+        draggingAngle=true;dragStartY=y;dragStartDeg=rampDeg;
+        canvas.style.cursor='ns-resize';e.preventDefault();return;
+      }
+    }
+    draggingCanvas=true;dragCanvasX=cx;dragCanvasY=cy;
+    canvas.style.cursor='move';e.preventDefault();
+  }
+
+  function onPointerMove(e){
+    if(e.type==='touchmove') e.preventDefault();
+    const {x,y,cx,cy}=canvasPos(e);
+
+    if(draggingBlock){
+      blockX=Math.max(SCALE_SX, Math.min(SCALE_EX, x-BLOCK_W/2));
+      blockVx=0;updateUI();drawAll();return;
+    }
+    if(draggingBallFree){
+      // 钳制拖拽范围，防止小球被拖到极端远处
+      const clampMargin = 60;
+      ballX = Math.max(-clampMargin, Math.min(SCALE_END_X + clampMargin, x));
+      ballY = Math.max(-clampMargin, Math.min(H + clampMargin, y));
+      updateUI();drawAll();return;
+    }
+    if(draggingBall){
+      const t=pointOnRamp(x,y);
+      releaseFraction=1-t;hS.value=Math.round(releaseFraction*98);
+      const pos=fracToBallPos(releaseFraction);ballX=pos.x;ballY=pos.y;
+      updateUI();drawAll();return;
+    }
+    if(draggingAngle){
+      const dy=dragStartY-y;
+      const nd=Math.round(Math.max(15,Math.min(60,dragStartDeg+dy*0.35)));
+      if(nd!==rampDeg){rampDeg=nd;angS.value=rampDeg;updateUI();drawAll();}
+      return;
+    }
+    if(draggingCanvas){
+      viewOffX+=cx-dragCanvasX;viewOffY+=cy-dragCanvasY;
+      dragCanvasX=cx;dragCanvasY=cy;
+      drawAll();return;
+    }
+    // hover
+    const canGrab = (phase!=='rolling' && phase!=='on_arc' && phase!=='rev_arc' && phase!=='rolling_up');
+    if(canGrab){
+      if(Math.sqrt((x-ballX)**2+(y-ballY)**2)<BALL_R+12){canvas.style.cursor='grab';return;}
+    }
+    if((phase==='idle'||phase==='done') && pointInBlock(x,y)){canvas.style.cursor='ew-resize';return;}
+    if(phase==='idle'||phase==='done'){
+      const bp=fracToBallPos(releaseFraction);
+      if(Math.sqrt((x-bp.x)**2+(y-bp.y)**2)<BALL_R+10){canvas.style.cursor='grab';return;}
+      if(pointInRamp(x,y)){canvas.style.cursor='ns-resize';return;}
+    }
+    canvas.style.cursor='default';
+  }
+
+  function onPointerUp(e){
+    if(draggingBallFree){ draggingBallFree=false; releaseFromDrag(); }
+    draggingBall=false;draggingAngle=false;draggingBlock=false;draggingCanvas=false;
+    canvas.style.cursor='default';
+  }
+  function onPointerLeave(e){
+    if(draggingBallFree){ draggingBallFree=false; releaseFromDrag(); }
+    draggingBall=false;draggingAngle=false;draggingBlock=false;draggingCanvas=false;
+    canvas.style.cursor='default';
+  }
+
+  canvas.addEventListener('mousedown',onPointerDown);
+  canvas.addEventListener('mousemove',onPointerMove);
+  canvas.addEventListener('mouseup',onPointerUp);
+  canvas.addEventListener('mouseleave',onPointerLeave);
+  canvas.addEventListener('touchstart',onPointerDown,{passive:false});
+  canvas.addEventListener('touchmove',onPointerMove,{passive:false});
+  canvas.addEventListener('touchend',onPointerUp);
+  canvas.addEventListener('touchcancel',onPointerLeave);
+
+  // ── 滑块绑定 ──
+  massS.addEventListener('input',()=>{massMul=parseFloat(massS.value);updateUI();drawAll();});
+  massS.addEventListener('change',()=>{if(phase!=='idle'&&phase!=='done')stopAndReset();});
+  blockS.addEventListener('input',()=>{blockMass=parseFloat(blockS.value);updateUI();drawAll();});
+  blockS.addEventListener('change',()=>{if(phase!=='idle'&&phase!=='done')stopAndReset();});
+  hS.addEventListener('input',()=>{
+    releaseFraction=parseInt(hS.value)/98;
+    const pos=fracToBallPos(releaseFraction);ballX=pos.x;ballY=pos.y;
+    updateUI();drawAll();
+  });
+  hS.addEventListener('change',()=>{if(phase!=='idle'&&phase!=='done')stopAndReset();});
+  angS.addEventListener('input',()=>{
+    rampDeg=parseInt(angS.value);
+    const pos=fracToBallPos(releaseFraction);ballX=pos.x;ballY=pos.y;
+    updateUI();drawAll();
+  });
+  angS.addEventListener('change',()=>{if(phase!=='idle'&&phase!=='done')stopAndReset();});
+  fricS.addEventListener('input',()=>{frictionMu=parseFloat(fricS.value);updateUI();drawAll();});
+  fricS.addEventListener('change',()=>{if(phase!=='idle'&&phase!=='done')stopAndReset();});
+  restS.addEventListener('input',()=>{restitutionCoeff=parseFloat(restS.value);updateUI();drawAll();});
+  spdS.addEventListener('input',()=>{speedMul=parseFloat(spdS.value);updateUI();});
+  zoomS.addEventListener('input',()=>{zoomScale=parseFloat(zoomS.value);updateUI();drawAll();});
+
+  // 缩放 +/− 按钮（点按步进 0.05）
+  $('zoomMinus').addEventListener('click',()=>{
+    zoomScale = Math.max(0.5, +(zoomScale - 0.05).toFixed(2));
+    zoomS.value = zoomScale; updateUI(); drawAll();
+  });
+  $('zoomPlus').addEventListener('click',()=>{
+    zoomScale = Math.min(2.0, +(zoomScale + 0.05).toFixed(2));
+    zoomS.value = zoomScale; updateUI(); drawAll();
+  });
+
+  relBtn.addEventListener('click',releaseBall);
+  pauseBtn.addEventListener('click',()=>{
+    if(phase==='idle'||phase==='done')return;
+    isPaused=!isPaused;
+    if(isPaused){pauseBtn.textContent='▶ 继续';pauseBtn.classList.add('active');}
+    else{pauseBtn.textContent='⏸ 暂停';pauseBtn.classList.remove('active');}
+  });
+  rstBtn.addEventListener('click',resetBlock);
+  rstBallBtn.addEventListener('click',resetBall);
+
+  clearDataBtn.addEventListener('click',()=>{
+    experimentRecords=[];currentRecordPending=null;
+    renderDataTable();
+  });
+
+  // ── 启动 ──
+  const initPos=fracToBallPos(releaseFraction);
+  ballX=initPos.x;ballY=initPos.y;ballVx=0;ballVy=0;
+  updateUI();drawAll();renderDataTable();
+  animId=requestAnimationFrame(loop);
+})();
+</script>
+<script>
+  window.difyChatbotConfig = {
+    token: 'CJoyCIKlA57U2Uc4',
+    baseUrl: 'https://edu.zjicpc.com/dify_new',
+    inputs: {},
+    systemVariables: {},
+    userVariables: {},
+  }
+</script>
+<script
+  src="https://edu.zjicpc.com/dify_new/embed.min.js"
+  id="CJoyCIKlA57U2Uc4"
+  defer>
+</script>
+<style>
+  #dify-chatbot-bubble-button {
+    background-color: #1C64F2 !important;
+  }
+  #dify-chatbot-bubble-window {
+    width: 24rem !important;
+    height: 40rem !important;
+  }
+</style>
+</body>
+</html>
